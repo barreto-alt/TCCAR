@@ -718,6 +718,30 @@ function saveAcao(id,val){
       <canvas id="chart-fluxo-linha" role="img" aria-label="Linha de recebimentos, despesas e resultado mensal"></canvas>
     </div>
   </div>
+  <div class="table-wrap" style="padding:16px;margin-bottom:20px" id="wrap-mao-obra">
+    <div class="section-title" style="margin-bottom:4px;font-size:.85rem">👷 Mão de Obra — Evolução e % das Despesas</div>
+    <div style="font-size:.75rem;color:#9ca3af;margin-bottom:12px">Salários+Encargos · Colaboradores · Avulsos (barras empilhadas) e % do total (linha)</div>
+    <div style="position:relative;width:100%;height:260px">
+      <canvas id="chart-mao-obra"></canvas>
+    </div>
+    <div style="display:flex;gap:14px;justify-content:center;margin-top:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:5px;font-size:.72rem"><div style="width:12px;height:12px;border-radius:2px;background:#3b82f6"></div>Salários e Encargos</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:.72rem"><div style="width:12px;height:12px;border-radius:2px;background:#06b6d4"></div>Colaboradores</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:.72rem"><div style="width:12px;height:12px;border-radius:2px;background:#8b5cf6"></div>Avulsos</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:.72rem"><div style="width:12px;height:12px;border-radius:2px;background:#f59e0b"></div>% despesas</div>
+    </div>
+  </div>
+  <div class="table-wrap" style="padding:16px;margin-bottom:20px" id="wrap-diretoria">
+    <div class="section-title" style="margin-bottom:4px;font-size:.85rem">🏛️ Despesas da Diretoria — Mensal e Acumulado 2026</div>
+    <div style="font-size:.75rem;color:#9ca3af;margin-bottom:12px">Despesas pessoais dos sócios + Plano de saúde</div>
+    <div style="position:relative;width:100%;height:240px">
+      <canvas id="chart-diretoria"></canvas>
+    </div>
+    <div style="display:flex;gap:14px;justify-content:center;margin-top:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:5px;font-size:.72rem"><div style="width:12px;height:12px;border-radius:2px;background:#e94560"></div>Mensal</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:.72rem"><div style="width:12px;height:12px;border-radius:2px;background:#1a1a2e"></div>Acumulado anual</div>
+    </div>
+  </div>
   <div class="table-wrap" style="overflow-x:auto">
     <table id="table-fluxo" style="min-width:900px;font-size:.78rem">
       <thead id="thead-fluxo"></thead>
@@ -1875,7 +1899,7 @@ function setFluxoAno(ano){
   renderFluxo();
 }
 
-let _chartFluxoLinha = null;
+let _chartFluxoLinha = null, _chartMaoObra = null, _chartDir = null;
 function renderFluxo(){
   const rows = _fluxoAno==='2025' ? FLUXO_2025 : FLUXO_2026;
   const cols = _fluxoAno==='2025' ? FLUXO_COLS_2025 : FLUXO_COLS_2026;
@@ -1916,6 +1940,78 @@ function renderFluxo(){
       }
     }
   }, 60);
+
+  // Gráfico mão de obra (apenas 2026)
+  setTimeout(()=>{
+    const wrapMO = document.getElementById('wrap-mao-obra');
+    const cm = document.getElementById('chart-mao-obra');
+    if(!cm || cm.offsetParent===null) return;
+    if(wrapMO) wrapMO.style.display = _fluxoAno==='2026' ? '' : 'none';
+    if(_fluxoAno!=='2026') return;
+    if(_chartMaoObra) _chartMaoObra.destroy();
+    const r403 = rows.find(r=>r.n==='4.03 Despesas com Salários e Encargos');
+    const r404 = rows.find(r=>r.n==='4.04 Despesas com Colaboradores');
+    const rAv  = rows.find(r=>r.n==='PAGAMENTO AVULSO FUNCIONARIO');
+    const rPag = rows.find(r=>r.n==='Total de Pagamentos');
+    if(!r403||!r404||!rAv||!rPag) return;
+    const sal  = r403.v.map(v=>Math.abs(v));
+    const col  = r404.v.map(v=>Math.abs(v));
+    const av   = rAv.v.map(v=>Math.abs(v));
+    const totMO = sal.map((_,i)=>sal[i]+col[i]+av[i]);
+    const pcts = totMO.map((v,i)=>rPag.v[i]? Math.round(v/Math.abs(rPag.v[i])*1000)/10 : null);
+    _chartMaoObra = new Chart(cm,{
+      type:'bar',
+      data:{labels:cols,datasets:[
+        {type:'bar',label:'Salários e Encargos',data:sal,backgroundColor:'#3b82f6',borderRadius:3,stack:'mo',yAxisID:'y'},
+        {type:'bar',label:'Colaboradores',data:col,backgroundColor:'#06b6d4',borderRadius:3,stack:'mo',yAxisID:'y'},
+        {type:'bar',label:'Avulsos',data:av,backgroundColor:'#8b5cf6',borderRadius:3,stack:'mo',yAxisID:'y'},
+        {type:'line',label:'% Despesas',data:pcts,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,0.12)',fill:true,tension:.35,pointRadius:4,pointBackgroundColor:'#f59e0b',yAxisID:'y2',borderWidth:2.5}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},
+          tooltip:{callbacks:{label:ctx=>ctx.dataset.yAxisID==='y2'?'% despesas: '+ctx.raw+'%':ctx.dataset.label+': '+brl(ctx.raw)}}
+        },
+        scales:{
+          x:{stacked:true,grid:{display:false},ticks:{font:{size:11}}},
+          y:{stacked:true,position:'left',ticks:{callback:v=>brlk(v)},grid:{color:'#e0e4ef'}},
+          y2:{position:'right',min:0,max:50,ticks:{callback:v=>v+'%'},grid:{display:false}}
+        }
+      }
+    });
+  },80);
+
+  // Gráfico Diretoria (apenas 2026)
+  setTimeout(()=>{
+    const wrapDir = document.getElementById('wrap-diretoria');
+    const cd = document.getElementById('chart-diretoria');
+    if(!cd || cd.offsetParent===null) return;
+    if(wrapDir) wrapDir.style.display = _fluxoAno==='2026' ? '' : 'none';
+    if(_fluxoAno!=='2026') return;
+    if(_chartDir) _chartDir.destroy();
+    const rDir = rows.find(r=>r.n==='4.09 Despesas com Diretoria');
+    if(!rDir) return;
+    const mensal = rDir.v.map(v=>Math.abs(v));
+    let acum=0;
+    const acumulado = mensal.map(v=>{acum+=v; return Math.round(acum);});
+    _chartDir = new Chart(cd,{
+      type:'bar',
+      data:{labels:cols,datasets:[
+        {type:'bar',label:'Mensal',data:mensal,backgroundColor:'rgba(233,69,96,0.75)',borderRadius:4,yAxisID:'y'},
+        {type:'line',label:'Acumulado anual',data:acumulado,borderColor:'#1a1a2e',backgroundColor:'rgba(26,26,46,0.07)',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:'#1a1a2e',yAxisID:'y2',borderWidth:2.5}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},
+          tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+brl(ctx.raw)}}
+        },
+        scales:{
+          x:{grid:{display:false},ticks:{font:{size:11}}},
+          y:{position:'left',ticks:{callback:v=>brlk(v)},grid:{color:'#e0e4ef'}},
+          y2:{position:'right',ticks:{callback:v=>brlk(v)},grid:{display:false}}
+        }
+      }
+    });
+  },100);
+
   // KPIs: pegar ultima coluna disponível
   const lastIdx = nc-1;
   const totRec = rows.find(r=>r.n==='Total de Recebimentos');
@@ -1993,6 +2089,7 @@ let SALDOS_DATA = [
   {data:'03/set/26', bradesco:32622.03, sicoob:2428.65,  itau:38265.00,  cc:73315.68,  inv:349978.09, total:423293.77},
   {data:'13/out/26', bradesco:16392.00, sicoob:23358.66, itau:30055.55,  cc:69806.21,  inv:178172.14, total:247978.35},
   {data:'26/out/26', bradesco:48043.58, sicoob:22714.14, itau:30055.00,  cc:100812.72, inv:169009.41, total:269822.13},
+  {data:'27/nov/26', bradesco:13966.90, sicoob:1986.65,  itau:29865.00,  cc:45818.55,  inv:169749.09, total:215567.64},
 ];
 let _chartSaldos=null;
 
