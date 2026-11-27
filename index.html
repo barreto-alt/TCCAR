@@ -1016,7 +1016,7 @@ async function initDashboard() {
     const metaRaw = localStorage.getItem('tccar_meta');
     if (metaRaw) {
       const m = JSON.parse(metaRaw);
-      if (Array.isArray(m.saldos) && m.saldos.length) SALDOS_DATA = m.saldos;
+      if (Array.isArray(m.saldos) && m.saldos.length > SALDOS_DATA.length) SALDOS_DATA = m.saldos;
       // FAT_CARROS, FAT_2026 e FLUXO_2026 são mantidos no HTML — não sobrescreve do localStorage
     }
     const colabsRaw = localStorage.getItem('tccar_v3');
